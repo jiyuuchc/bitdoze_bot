@@ -132,7 +132,12 @@ learning:
 toolkits:
     web_search:
         enabled: true
+        # Backend selection:
+        # DDGS backends (no API key required): duckduckgo, google, bing, brave, yandex, yahoo, auto
+        # API-based backends (require API key): tavily, exa, brave_api, serpapi
         backend: duckduckgo
+        # api_key_env: TAVILY_API_KEY  # optional: override env var for API key
+        # max_results: 5  # optional: fixed max results
     hackernews:
         enabled: true
     website:

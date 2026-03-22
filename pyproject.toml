@@ -24,3 +24,11 @@ dependencies = [
     "pgvector",
     "psycopg[binary]",
 ]
+
+[project.optional-dependencies]
+web-search = [
+    "tavily-python",
+    "exa_py",
+    "brave-search",
+    "google-search-results",
+]

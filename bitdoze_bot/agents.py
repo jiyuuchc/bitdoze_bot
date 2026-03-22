@@ -147,14 +147,99 @@ def _build_model(config: Config, overrides: Any = None) -> OpenAILike:
     return model
 
 
+# DDGS backends (no API key required)
+_DDGS_BACKENDS = {"duckduckgo", "google", "bing", "brave", "yandex", "yahoo", "auto"}
+
+# API-based backends with their default env var names
+_API_BACKENDS = {
+    "tavily": "TAVILY_API_KEY",
+    "exa": "EXA_API_KEY",
+    "brave_api": "BRAVE_API_KEY",
+    "serpapi": "SERP_API_KEY",
+}
+
+
+def _build_web_search_tools(config: Config) -> Any | None:
+    """Build web search tools based on configuration.
+
+    Supports multiple backends:
+    - DDGS backends (duckduckgo, google, bing, etc.) - no API key required
+    - API backends (tavily, exa, brave_api, serpapi) - require API key
+
+    Args:
+        config: The configuration object.
+
+    Returns:
+        A web search toolkit instance or None if disabled.
+    """
+    tool_cfg = config.get("toolkits", default={})
+    web_cfg = tool_cfg.get("web_search", {})
+
+    if not web_cfg.get("enabled", True):
+        return None
+
+    backend = str(web_cfg.get("backend", "duckduckgo")).lower().strip()
+    max_results = web_cfg.get("max_results")
+
+    # DDGS backends (backward compatible)
+    if backend in _DDGS_BACKENDS or backend not in _API_BACKENDS:
+        kwargs: dict[str, Any] = {}
+        if backend and backend != "duckduckgo":
+            kwargs["backend"] = backend
+        if max_results is not None:
+            kwargs["fixed_max_results"] = int(max_results)
+        return WebSearchTools(**kwargs) if kwargs else WebSearchTools()
+
+    # API-based backends
+    if backend in _API_BACKENDS:
+        default_env = _API_BACKENDS[backend]
+        api_key_env = str(web_cfg.get("api_key_env", default_env) or default_env)
+        api_key = os.getenv(api_key_env, "").strip()
+
+        if not api_key:
+            logger.warning(
+                "Web search backend '%s' requires API key but env var '%s' is empty; falling back to DDGS",
+                backend,
+                api_key_env,
+            )
+            return WebSearchTools()
+
+        # Lazy import API-based tools with graceful fallback
+        try:
+            if backend == "tavily":
+                from agno.tools.tavily import TavilyTools
+
+                return TavilyTools(api_key=api_key)
+            elif backend == "exa":
+                from agno.tools.exa import ExaTools
+
+                return ExaTools(api_key=api_key)
+            elif backend == "brave_api":
+                from agno.tools.bravesearch import BraveSearchTools
+
+                return BraveSearchTools(api_key=api_key)
+            elif backend == "serpapi":
+                from agno.tools.serpapi import SerpApiTools
+
+                return SerpApiTools(api_key=api_key)
+        except ImportError as e:
+            logger.warning(
+                "Web search backend '%s' requires optional dependencies; falling back to DDGS. Error: %s",
+                backend,
+                e,
+            )
+            return WebSearchTools()
+
+    return None
+
+
 def _build_tools(config: Config) -> dict[str, Any]:
     tools: dict[str, Any] = {}
     tool_cfg = config.get("toolkits", default={})
 
-    web_cfg = tool_cfg.get("web_search", {})
-    if web_cfg.get("enabled", True):
-        backend = web_cfg.get("backend")
-        tools["web_search"] = WebSearchTools(backend=backend) if backend else WebSearchTools()
+    web_search_tool = _build_web_search_tools(config)
+    if web_search_tool:
+        tools["web_search"] = web_search_tool
 
     hackernews_cfg = tool_cfg.get("hackernews", {})
     if hackernews_cfg.get("enabled", True):
