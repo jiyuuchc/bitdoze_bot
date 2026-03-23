@@ -33,7 +33,6 @@ from agno.tools.github import GithubTools
 from agno.tools.hackernews import HackerNewsTools
 from agno.tools.shell import ShellTools
 from agno.tools.websearch import WebSearchTools
-from agno.tools.website import WebsiteTools
 from agno.tools.youtube import YouTubeTools
 
 from bitdoze_bot.cognee import CogneeClient, load_cognee_config
@@ -42,6 +41,7 @@ from bitdoze_bot.config import Config
 from bitdoze_bot.discovery_tools import DiscoveryTools
 from bitdoze_bot.tool_permissions import ToolPermissionManager, get_tool_runtime_context
 from bitdoze_bot.utils import read_text_if_exists
+from bitdoze_bot.website_tools import RobustWebsiteTools
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +162,7 @@ def _build_tools(config: Config) -> dict[str, Any]:
 
     website_cfg = tool_cfg.get("website", {})
     if website_cfg.get("enabled", True):
-        tools["website"] = WebsiteTools()
+        tools["website"] = RobustWebsiteTools()
 
     github_cfg = tool_cfg.get("github", {})
     if github_cfg.get("enabled", True):
